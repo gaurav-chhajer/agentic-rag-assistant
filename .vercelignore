@@ -1,0 +1,7 @@
+.deps/
+.venv/
+.pip-temp/
+__pycache__/
+*.sqlite3
+.env*
+test_*.py

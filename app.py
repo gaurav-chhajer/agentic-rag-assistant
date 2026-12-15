@@ -1,8 +1,10 @@
 import os
+from tempfile import gettempdir
 from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import RedirectResponse
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, StringConstraints, ValidationError
 
@@ -43,6 +45,7 @@ class ProviderError(RuntimeError):
 
 def create_app(*, store=None, structured=None) -> FastAPI:
     api = FastAPI(title="Agentic RAG Assistant")
+    hosted_demo = os.getenv("VERCEL") == "1"
     if store is None or structured is None:
         api_key = os.environ.get("GROQ_API_KEY")
         if api_key:
@@ -61,12 +64,23 @@ def create_app(*, store=None, structured=None) -> FastAPI:
                     raise ProviderError("The model did not return a complete structured response.")
                 return result.output_parsed
 
+            default_path = Path(gettempdir()) / "rag-demo.sqlite3" if hosted_demo else Path("rag.sqlite3")
             store = VectorStore(
-                Path(os.getenv("RAG_DB_PATH", "rag.sqlite3")),
+                Path(os.getenv("RAG_DB_PATH", str(default_path))),
                 LOCAL_EMBEDDING_MODEL,
                 local_embeddings,
             )
+            if hosted_demo:
+                store.ingest(
+                    "sample-travel-policy",
+                    "Employees must submit travel expense claims within 30 days of returning. "
+                    "The finance team reviews submitted claims. Itemized receipts are required.",
+                )
     graph = build_workflow(store.search, structured) if store is not None and structured else None
+
+    @api.get("/", include_in_schema=False)
+    def home():
+        return RedirectResponse("/docs")
 
     @api.get("/health")
     def health():
@@ -74,6 +88,8 @@ def create_app(*, store=None, structured=None) -> FastAPI:
 
     @api.post("/documents", status_code=201)
     def ingest(request: IngestRequest):
+        if hosted_demo:
+            raise HTTPException(403, "The hosted demo uses a built-in sample corpus.")
         if graph is None:
             raise HTTPException(503, "Configure GROQ_API_KEY to ingest documents.")
         count = store.ingest(request.source, request.text)

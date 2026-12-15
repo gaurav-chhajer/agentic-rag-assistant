@@ -26,6 +26,14 @@ Try asking who approves claims to see the insufficient-evidence path. The respon
 
 `POST /documents` accepts plain text and replaces the chunks for the same source and embedding model. SQLite persists the chunks and local hashed word vectors. Search ranks passages by cosine similarity over word overlap and is intended for small collections. `RAG_DB_PATH` overrides the database path. `RAG_CHAT_MODEL` defaults to `openai/gpt-oss-20b` and can be set to another Groq model that supports structured outputs. Reimport any sources indexed with the previous OpenAI embedding backend. Indexing stays local. Questions and retrieved passages go to Groq. Use the local bind address for this unauthenticated API. The model verifier can still make mistakes.
 
+## Hosted demo
+
+Vercel serves the FastAPI app from `app.py`. Set `GROQ_API_KEY` in the
+project's environment variables. The demo indexes a bundled example policy in
+temporary storage and serves Swagger UI at the root. Try asking how soon
+employees must submit travel expense claims. Run the app locally to index your
+own documents and keep them in a persistent SQLite file.
+
 ## Tests
 
 ```powershell
